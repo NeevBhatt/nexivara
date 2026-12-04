@@ -25,6 +25,9 @@
 DO $$
 DECLARE
     enc_pw TEXT;
+    col_name TEXT;
+    id_col_type TEXT;
+    has_provider_id BOOLEAN;
 BEGIN
     BEGIN
         SELECT extensions.crypt('password123', extensions.gen_salt('bf')) INTO enc_pw;
@@ -35,6 +38,28 @@ BEGIN
             enc_pw := '$2a$10$vI8aWBnW3fID.ZQ4/zo1G.q1q1b8Z2qQkP5W3Y4X5Z6A7B8C9D0E1';
         END;
     END;
+
+    -- Remove any conflicting auth.users with demo emails under a different UUID
+    DELETE FROM auth.users
+    WHERE email IN (
+        'john.smith@example.com', 'maria.garcia@example.com', 'li.wei@example.com',
+        'sarah.jones@example.com', 'david.chen@example.com', 'olga.petrov@example.com',
+        'ahmed.hassan@example.com', 'emily.wilson@example.com', 'michael.brown@example.com',
+        'dr.johnson@nexivara.com', 'dr.chen@nexivara.com', 'dr.patel@nexivara.com',
+        'dr.williams@nexivara.com', 'dr.kim@nexivara.com', 'dr.rodriguez@nexivara.com',
+        'admin@nexivara.com'
+    )
+    AND id NOT IN (
+        'a1111111-1111-1111-1111-111111111111', 'a2222222-2222-2222-2222-222222222222',
+        'a3333333-3333-3333-3333-333333333333', 'a4444444-4444-4444-4444-444444444444',
+        'a5555555-5555-5555-5555-555555555555', 'a6666666-6666-6666-6666-666666666666',
+        'a7777777-7777-7777-7777-777777777777', 'a8888888-8888-8888-8888-888888888888',
+        'a9999999-9999-9999-9999-999999999999',
+        'd1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222',
+        'd3333333-3333-3333-3333-333333333333', 'd4444444-4444-4444-4444-444444444444',
+        'd5555555-5555-5555-5555-555555555555', 'd6666666-6666-6666-6666-666666666666',
+        'ad000001-0000-0000-0000-000000000000'
+    );
 
     INSERT INTO auth.users (
         instance_id,
@@ -78,65 +103,61 @@ BEGIN
         email_change = '',
         email_change_token_new = '';
 
-    -- Fix any NULL string tokens across auth.users preventing GoTrue scan errors
-    UPDATE auth.users
-    SET 
-        confirmation_token = COALESCE(confirmation_token, ''),
-        recovery_token = COALESCE(recovery_token, ''),
-        email_change = COALESCE(email_change, ''),
-        email_change_token_new = COALESCE(email_change_token_new, '');
+    -- Dynamically replace NULL string tokens across all existing auth.users token columns preventing GoTrue 500 scan errors
+    FOR col_name IN
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'auth'
+          AND table_name = 'users'
+          AND column_name IN (
+              'confirmation_token',
+              'recovery_token',
+              'email_change',
+              'email_change_token_new',
+              'email_change_token_current',
+              'phone_change',
+              'phone_change_token',
+              'reauthentication_token'
+          )
+    LOOP
+        EXECUTE format('UPDATE auth.users SET %I = '''' WHERE %I IS NULL', col_name, col_name);
+    END LOOP;
 
-    -- Insert matching auth.identities required for Supabase email/password authentication
-    BEGIN
-        INSERT INTO auth.identities (
-            id,
-            user_id,
-            provider_id,
-            identity_data,
-            provider,
-            last_sign_in_at,
-            created_at,
-            updated_at
-        )
-        SELECT 
-            u.id::text,
-            u.id,
-            u.id::text,
-            jsonb_build_object('sub', u.id::text, 'email', u.email),
-            'email',
-            NOW(),
-            NOW(),
-            NOW()
-        FROM auth.users u
-        ON CONFLICT (provider, id) DO NOTHING;
-    EXCEPTION WHEN OTHERS THEN
-        BEGIN
-            INSERT INTO auth.identities (
-                id,
-                user_id,
-                identity_data,
-                provider,
-                last_sign_in_at,
-                created_at,
-                updated_at
-            )
-            SELECT 
-                u.id::text,
-                u.id,
-                jsonb_build_object('sub', u.id::text, 'email', u.email),
-                'email',
-                NOW(),
-                NOW(),
-                NOW()
+    -- Insert matching auth.identities safely handling both UUID and TEXT id schemas across GoTrue versions
+    SELECT data_type INTO id_col_type
+    FROM information_schema.columns
+    WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'id';
+
+    SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'provider_id'
+    ) INTO has_provider_id;
+
+    IF has_provider_id THEN
+        IF id_col_type = 'uuid' THEN
+            INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+            SELECT u.id, u.id, u.id::text, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false), 'email', NOW(), NOW(), NOW()
             FROM auth.users u
-            ON CONFLICT (provider, id) DO NOTHING;
-        EXCEPTION WHEN OTHERS THEN
-            NULL;
-        END;
-    END;
-EXCEPTION
-    WHEN OTHERS THEN
-        NULL;
+            WHERE NOT EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email');
+        ELSE
+            INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+            SELECT u.id::text, u.id, u.id::text, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false), 'email', NOW(), NOW(), NOW()
+            FROM auth.users u
+            WHERE NOT EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email');
+        END IF;
+    ELSE
+        IF id_col_type = 'uuid' THEN
+            INSERT INTO auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+            SELECT u.id, u.id, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false), 'email', NOW(), NOW(), NOW()
+            FROM auth.users u
+            WHERE NOT EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email');
+        ELSE
+            INSERT INTO auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+            SELECT u.id::text, u.id, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false), 'email', NOW(), NOW(), NOW()
+            FROM auth.users u
+            WHERE NOT EXISTS (SELECT 1 FROM auth.identities i WHERE i.user_id = u.id AND i.provider = 'email');
+        END IF;
+    END IF;
 END $$;
 
 INSERT INTO profiles (id, email, full_name, phone, role) VALUES

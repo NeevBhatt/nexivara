@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { supabase } from '../lib/supabase'
+import { supabase, formatAuthError, isSupabaseConfigured } from '../lib/supabase'
 
 export default function Register() {
   const [email, setEmail] = useState('')
@@ -18,71 +18,168 @@ export default function Register() {
   const [consultationFee, setConsultationFee] = useState('')
 
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
-  const { signUp } = useAuth()
+  const { signUp, refreshProfile } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (role === 'doctor') {
-      supabase.from('specializations').select('*').then(({ data, error }) => {
-        if (!error && data) {
+    if (role !== 'doctor') return
+
+    let active = true
+    supabase
+      .from('specializations')
+      .select('*')
+      .order('name')
+      .then(({ data, error: specErr }) => {
+        if (!active) return
+        if (specErr) {
+          setError(formatAuthError(specErr))
+          return
+        }
+        if (data) {
           setSpecializations(data)
-          if (data.length > 0) setSpecializationId(data[0].id)
+          if (data.length > 0) setSpecializationId((prev) => prev || data[0].id)
         }
       })
+
+    return () => {
+      active = false
     }
   }, [role])
 
   const handleRegister = async (e) => {
     e.preventDefault()
     setError('')
+    setSuccess('')
+
+    if (!isSupabaseConfigured) {
+      setError('Supabase environment variables are not configured for this deployment.')
+      return
+    }
+
+    const cleanName = fullName.trim()
+    const cleanEmail = email.trim()
+    const cleanPhone = phone.trim()
+
+    if (!cleanName) {
+      setError('Please enter your full name.')
+      return
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.')
+      return
+    }
+
+    if (role === 'doctor' && !specializationId) {
+      setError('Please select a valid specialization.')
+      return
+    }
+
     setLoading(true)
 
     try {
-      // 1. Sign up auth user
-      const { data: authData, error: authError } = await signUp({ email, password })
+      const doctorMetadata =
+        role === 'doctor'
+          ? {
+              specialization_id: specializationId,
+              qualification: qualification.trim(),
+              experience: parseInt(experience, 10) || 0,
+              consultation_fee: parseFloat(consultationFee) || 0
+            }
+          : {}
+
+      // 1. Sign up auth user with metadata (also supports DB trigger & email confirmation)
+      const { data: authData, error: authError } = await signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: {
+            full_name: cleanName,
+            phone: cleanPhone || null,
+            role,
+            ...doctorMetadata
+          }
+        }
+      })
       if (authError) throw authError
+
+      // Supabase returns empty identities when email already exists with confirmation ON
+      if (authData?.user?.identities && authData.user.identities.length === 0) {
+        throw new Error('An account with this email already exists. Please login instead.')
+      }
 
       const userId = authData.user?.id
       if (!userId) throw new Error('User creation failed')
 
-      // 2. Insert profile record
-      const { error: profileError } = await supabase.from('profiles').insert([
-        {
-          id: userId,
-          email,
-          full_name: fullName,
-          phone,
-          role
-        }
-      ])
-      if (profileError) throw profileError
-
-      // 3. Insert role-specific record
-      if (role === 'patient') {
-        const { error: patientError } = await supabase.from('patients').insert([
-          { profile_id: userId }
-        ])
-        if (patientError) throw patientError
-      } else if (role === 'doctor') {
-        if (!specializationId) {
-          throw new Error('Please select a valid specialization')
-        }
-        const { error: doctorError } = await supabase.from('doctors').insert([
-          {
-            profile_id: userId,
-            specialization_id: specializationId,
-            qualification: qualification.trim(),
-            experience: parseInt(experience, 10) || 0,
-            consultation_fee: parseFloat(consultationFee) || 0
-          }
-        ])
-        if (doctorError) throw doctorError
+      // 2. If email confirmation is required, session is null — DB trigger handles provisioning
+      if (!authData.session) {
+        setSuccess(
+          'Registration successful! Please check your email inbox to confirm your account, then return to Login.'
+        )
+        setPassword('')
+        return
       }
 
+      // 3. Session is active: ensure profile + role-specific record exist (fallback if DB trigger is absent)
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle()
+
+      if (!existingProfile) {
+        const { error: profileError } = await supabase.from('profiles').insert([
+          {
+            id: userId,
+            email: cleanEmail,
+            full_name: cleanName,
+            phone: cleanPhone || null,
+            role
+          }
+        ])
+        if (profileError && profileError.code !== '23505') throw profileError
+      }
+
+      if (role === 'patient') {
+        const { data: existingPatient } = await supabase
+          .from('patients')
+          .select('id')
+          .eq('profile_id', userId)
+          .maybeSingle()
+
+        if (!existingPatient) {
+          const { error: patientError } = await supabase
+            .from('patients')
+            .insert([{ profile_id: userId }])
+          if (patientError && patientError.code !== '23505') throw patientError
+        }
+      } else if (role === 'doctor') {
+        const { data: existingDoctor } = await supabase
+          .from('doctors')
+          .select('id')
+          .eq('profile_id', userId)
+          .maybeSingle()
+
+        if (!existingDoctor) {
+          const { error: doctorError } = await supabase.from('doctors').insert([
+            {
+              profile_id: userId,
+              specialization_id: specializationId,
+              qualification: qualification.trim(),
+              experience: parseInt(experience, 10) || 0,
+              consultation_fee: parseFloat(consultationFee) || 0
+            }
+          ])
+          if (doctorError && doctorError.code !== '23505') throw doctorError
+        }
+      }
+
+      await refreshProfile(authData.user)
       navigate('/')
     } catch (err) {
-      setError(err.message)
+      setError(formatAuthError(err))
     } finally {
       setLoading(false)
     }
@@ -99,12 +196,19 @@ export default function Register() {
           </div>
         )}
 
+        {success && (
+          <div className="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">
+            {success}
+          </div>
+        )}
+
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">Full Name</label>
             <input
               type="text"
               required
+              autoComplete="name"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -115,6 +219,7 @@ export default function Register() {
             <input
               type="email"
               required
+              autoComplete="email"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -125,6 +230,9 @@ export default function Register() {
             <input
               type="password"
               required
+              minLength={6}
+              autoComplete="new-password"
+              placeholder="At least 6 characters"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

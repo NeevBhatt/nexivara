@@ -27,7 +27,7 @@ BEGIN
     SELECT role INTO user_role FROM public.profiles WHERE id = auth.uid();
     RETURN user_role;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- ============================================================================
 -- 3. PROFILES POLICIES
@@ -39,7 +39,7 @@ CREATE POLICY "Users can update their own profile" ON profiles
     FOR UPDATE USING (auth.uid() = id);
 
 CREATE POLICY "Users can insert their own profile" ON profiles
-    FOR INSERT WITH CHECK (auth.uid() = id);
+    FOR INSERT WITH CHECK (auth.uid() = id AND role IN ('patient', 'doctor'));
 
 -- ============================================================================
 -- 4. SPECIALIZATIONS POLICIES
@@ -185,3 +185,65 @@ CREATE POLICY "Users can update their notifications" ON notifications
 
 CREATE POLICY "System/Users can insert notifications" ON notifications
     FOR INSERT WITH CHECK (true);
+
+-- ============================================================================
+-- 14. AUTO-PROVISION PROFILE ON SIGNUP (Supports Email Confirmation ON & OFF)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+    user_role TEXT;
+    user_name TEXT;
+    user_phone TEXT;
+    spec_id UUID;
+BEGIN
+    user_role := NEW.raw_user_meta_data->>'role';
+
+    -- Only auto-provision patient/doctor profiles created via signup metadata
+    IF user_role IN ('patient', 'doctor') THEN
+        user_name := COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'full_name'), ''), split_part(NEW.email, '@', 1));
+        user_phone := NULLIF(TRIM(NEW.raw_user_meta_data->>'phone'), '');
+
+        INSERT INTO public.profiles (id, email, full_name, phone, role)
+        VALUES (NEW.id, NEW.email, user_name, user_phone, user_role)
+        ON CONFLICT (id) DO NOTHING;
+
+        IF user_role = 'patient' THEN
+            INSERT INTO public.patients (profile_id)
+            VALUES (NEW.id)
+            ON CONFLICT (profile_id) DO NOTHING;
+        ELSIF user_role = 'doctor' THEN
+            BEGIN
+                spec_id := NULLIF(TRIM(NEW.raw_user_meta_data->>'specialization_id'), '')::UUID;
+            EXCEPTION WHEN OTHERS THEN
+                spec_id := NULL;
+            END;
+
+            IF spec_id IS NOT NULL THEN
+                INSERT INTO public.doctors (
+                    profile_id,
+                    specialization_id,
+                    qualification,
+                    experience,
+                    consultation_fee
+                )
+                VALUES (
+                    NEW.id,
+                    spec_id,
+                    COALESCE(NULLIF(TRIM(NEW.raw_user_meta_data->>'qualification'), ''), 'MBBS'),
+                    GREATEST(COALESCE((NEW.raw_user_meta_data->>'experience')::INTEGER, 0), 0),
+                    GREATEST(COALESCE((NEW.raw_user_meta_data->>'consultation_fee')::DECIMAL, 0), 0)
+                )
+                ON CONFLICT (profile_id) DO NOTHING;
+            END IF;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();

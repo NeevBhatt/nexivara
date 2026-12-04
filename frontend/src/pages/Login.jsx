@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { formatAuthError, isSupabaseConfigured } from '../lib/supabase'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -13,13 +14,22 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault()
     setError('')
+
+    if (!isSupabaseConfigured) {
+      setError('Supabase environment variables are not configured for this deployment.')
+      return
+    }
+
     setLoading(true)
     try {
-      const { error } = await signIn({ email, password })
-      if (error) throw error
+      const { error: signInError } = await signIn({
+        email: email.trim(),
+        password
+      })
+      if (signInError) throw signInError
       navigate('/')
     } catch (err) {
-      setError(err.message)
+      setError(formatAuthError(err))
     } finally {
       setLoading(false)
     }
@@ -42,6 +52,7 @@ export default function Login() {
             <input
               type="email"
               required
+              autoComplete="email"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -52,6 +63,7 @@ export default function Login() {
             <input
               type="password"
               required
+              autoComplete="current-password"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
