@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import PageShell from '../components/PageShell'
 
 export default function DoctorDashboard() {
-  const { user, profile, signOut } = useAuth()
+  const { user, profile } = useAuth()
   const [summary, setSummary] = useState(null)
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
@@ -59,100 +60,129 @@ export default function DoctorDashboard() {
   const unreadCount = notifications.filter(n => !n.is_read).length
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 bg-white p-6 rounded-lg shadow-sm gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Doctor Dashboard</h1>
-            <p className="text-gray-600">Welcome, Dr. {profile?.full_name}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => {
-                setShowNotifications(!showNotifications)
-                if (!showNotifications && unreadCount > 0) markAllNotificationsRead()
-              }}
-              className="relative px-3 py-2 bg-gray-100 text-gray-700 rounded-md text-sm hover:bg-gray-200 flex items-center gap-2"
-            >
-              <span>🔔 Alerts</span>
-              {unreadCount > 0 && (
-                <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-bold">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-            <Link to="/doctor/schedule" className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm hover:bg-indigo-700">
-              Manage Schedule
-            </Link>
-            <Link to="/doctor/appointments" className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm hover:bg-blue-700">
-              Appointments
-            </Link>
-            <button onClick={() => signOut()} className="px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700">
-              Logout
-            </button>
-          </div>
-        </div>
-
-        {/* Notifications Dropdown Panel */}
-        {showNotifications && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6 border border-gray-200">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-gray-900">Recent Notifications & Bookings</h3>
-              <button
-                onClick={() => setShowNotifications(false)}
-                className="text-xs text-gray-500 hover:text-gray-700"
-              >
-                Close ✕
-              </button>
-            </div>
-            {notifications.length === 0 ? (
-              <p className="text-sm text-gray-500">No notifications yet.</p>
-            ) : (
-              <div className="space-y-3 max-h-60 overflow-y-auto">
-                {notifications.map(notif => (
-                  <div
-                    key={notif.id}
-                    className={`p-3 rounded-md text-sm ${notif.is_read ? 'bg-gray-50 text-gray-600' : 'bg-blue-50 text-blue-900 font-medium'}`}
-                  >
-                    <p className="font-semibold">{notif.title}</p>
-                    <p className="text-xs mt-1">{notif.message}</p>
-                    <p className="text-xs text-gray-400 mt-1">{new Date(notif.created_at).toLocaleString()}</p>
-                  </div>
-                ))}
-              </div>
+    <PageShell
+      title="Doctor Dashboard"
+      subtitle={`Welcome, ${profile?.full_name || user?.email || 'Doctor'}`}
+      actions={
+        <>
+          <button
+            onClick={() => {
+              setShowNotifications(!showNotifications)
+              if (!showNotifications && unreadCount > 0) markAllNotificationsRead()
+            }}
+            className="nx-btn-secondary border border-slate-200 bg-white"
+          >
+            <span>Alerts</span>
+            {unreadCount > 0 && (
+              <span className="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-bold">
+                {unreadCount}
+              </span>
             )}
+          </button>
+          <Link to="/doctor/schedule" className="nx-btn-secondary border border-slate-200 bg-white">
+            Manage Schedule
+          </Link>
+          <Link to="/doctor/appointments" className="nx-btn-primary">
+            View Appointments
+          </Link>
+        </>
+      }
+    >
+      {/* Notifications Panel */}
+      {showNotifications && (
+        <div className="nx-card p-6 space-y-4">
+          <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-slate-900">Recent Notifications & Bookings</h3>
+            <button
+              onClick={() => setShowNotifications(false)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Close ✕
+            </button>
           </div>
-        )}
-
-        {error && <div className="bg-red-50 text-red-600 p-4 rounded-md mb-6 text-sm">{error}</div>}
-
-        {loading ? (
-          <p className="text-center py-8 text-gray-500">Loading dashboard...</p>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
-            <div className="bg-white p-6 rounded-lg shadow-sm border-l-4 border-indigo-500">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Appointments</p>
-              <p className="text-3xl font-bold text-gray-900 mt-2">{summary?.total_appointments || 0}</p>
+          {notifications.length === 0 ? (
+            <p className="text-sm text-slate-500 py-2">No notifications yet.</p>
+          ) : (
+            <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+              {notifications.map(notif => (
+                <div
+                  key={notif.id}
+                  className={`p-4 rounded-xl text-sm border ${
+                    notif.is_read
+                      ? 'bg-slate-50 border-slate-100 text-slate-600'
+                      : 'bg-teal-50/70 border-teal-200 text-slate-900'
+                  }`}
+                >
+                  <p className="font-semibold">{notif.title}</p>
+                  <p className="text-xs mt-1 leading-relaxed">{notif.message}</p>
+                  <p className="text-[11px] text-slate-400 mt-1.5">{new Date(notif.created_at).toLocaleString()}</p>
+                </div>
+              ))}
             </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-l-4 border-yellow-500">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Pending Appointments</p>
-              <p className="text-3xl font-bold text-yellow-600 mt-2">{summary?.pending_appointments || 0}</p>
-            </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-l-4 border-green-500">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Completed Appointments</p>
-              <p className="text-3xl font-bold text-green-600 mt-2">{summary?.completed_appointments || 0}</p>
-            </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-l-4 border-purple-500">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Average Rating</p>
-              <p className="text-3xl font-bold text-indigo-600 mt-2">★ {summary?.average_rating || '0.00'}</p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 text-center">
-          <Link to="/" className="text-gray-600 hover:underline text-sm">Back to Home</Link>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-sm">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="nx-card p-10 text-center text-slate-500 text-sm">Loading dashboard...</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="nx-card p-6 border-l-4 border-l-teal-600">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Appointments</p>
+              <p className="text-3xl font-bold text-slate-900 mt-2">{summary?.total_appointments || 0}</p>
+            </div>
+            <div className="nx-card p-6 border-l-4 border-l-amber-500">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Requests</p>
+              <p className="text-3xl font-bold text-amber-600 mt-2">{summary?.pending_appointments || 0}</p>
+            </div>
+            <div className="nx-card p-6 border-l-4 border-l-emerald-500">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Completed Visits</p>
+              <p className="text-3xl font-bold text-emerald-600 mt-2">{summary?.completed_appointments || 0}</p>
+            </div>
+            <div className="nx-card p-6 border-l-4 border-l-sky-500">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Average Rating</p>
+              <p className="text-3xl font-bold text-sky-600 mt-2">★ {summary?.average_rating || '0.00'}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="nx-card p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Manage Patient Queue</h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  Confirm or decline incoming booking requests, mark visits complete, and issue prescriptions.
+                </p>
+              </div>
+              <div>
+                <Link to="/doctor/appointments" className="nx-btn-primary">
+                  Open Appointments Queue
+                </Link>
+              </div>
+            </div>
+
+            <div className="nx-card p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Weekly Clinic Hours</h2>
+                <p className="text-sm text-slate-600 mt-1">
+                  Keep your weekly availability slots updated so patients can book open clinic times.
+                </p>
+              </div>
+              <div>
+                <Link to="/doctor/schedule" className="nx-btn-secondary border border-slate-200 bg-white">
+                  Configure Weekly Schedule
+                </Link>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </PageShell>
   )
 }

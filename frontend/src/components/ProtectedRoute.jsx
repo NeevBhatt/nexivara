@@ -6,8 +6,11 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">Loading...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="nx-card px-8 py-6 text-center">
+          <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm font-medium text-slate-600">Loading your workspace...</p>
+        </div>
       </div>
     )
   }
@@ -18,13 +21,20 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (allowedRoles && (!profile || !allowedRoles.includes(profile.role))) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="text-center bg-white p-8 rounded-lg shadow-md max-w-md w-full">
-          <h2 className="text-xl font-bold text-red-600 mb-2">Access Denied</h2>
-          <p className="text-gray-600 mb-4">You do not have permission to view this page.</p>
-          <Link to="/" className="inline-block px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700">
-            Go Home
-          </Link>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="nx-card p-8 sm:p-10 text-center max-w-md w-full space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto text-xl font-bold">
+            !
+          </div>
+          <h2 className="text-xl font-bold text-slate-900">Access Denied</h2>
+          <p className="text-sm text-slate-600">
+            You do not have permission to view this page with your current role.
+          </p>
+          <div className="pt-2">
+            <Link to="/" className="nx-btn-primary w-full">
+              Return Home
+            </Link>
+          </div>
         </div>
       </div>
     )

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import PageShell, { StatusBadge } from '../components/PageShell'
 
 export default function DoctorAppointments() {
   const { user, profile } = useAuth()
@@ -55,7 +56,6 @@ export default function DoctorAppointments() {
         a.appointment_id === appt.appointment_id ? { ...a, status: newStatus } : a
       ))
 
-      // Notify the patient
       if (appt.patient_profile_id) {
         await supabase.from('notifications').insert([
           {
@@ -78,25 +78,26 @@ export default function DoctorAppointments() {
     : appointments
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="flex justify-between items-center mb-8 bg-white p-6 rounded-lg shadow-sm">
+    <PageShell
+      title="Doctor Appointments"
+      subtitle="Review and manage patient bookings and issue prescriptions"
+      actions={
+        <Link to="/doctor/dashboard" className="nx-btn-secondary border border-slate-200 bg-white">
+          ← Back to Dashboard
+        </Link>
+      }
+    >
+      {error && <div className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-sm">{error}</div>}
+      {success && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl text-sm">{success}</div>}
+
+      <div className="nx-card overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Doctor Appointments</h1>
-            <p className="text-gray-600">Review and manage patient appointments</p>
+            <h2 className="text-lg font-bold text-slate-900">Appointment Requests</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Filter by status to focus on pending or active visits</p>
           </div>
-          <Link to="/doctor/dashboard" className="px-4 py-2 bg-gray-600 text-white rounded-md text-sm hover:bg-gray-700">
-            Dashboard
-          </Link>
-        </div>
-
-        {error && <div className="bg-red-50 text-red-600 p-4 rounded-md mb-6 text-sm">{error}</div>}
-        {success && <div className="bg-green-50 text-green-600 p-4 rounded-md mb-6 text-sm">{success}</div>}
-
-        <div className="bg-white p-6 rounded-lg shadow-sm mb-6 flex justify-between items-center">
-          <h2 className="text-lg font-bold text-gray-800">Appointment Requests</h2>
           <select
-            className="px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
+            className="nx-input sm:w-52"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -110,51 +111,44 @@ export default function DoctorAppointments() {
         </div>
 
         {loading ? (
-          <p className="text-center py-8 text-gray-500">Loading appointments...</p>
+          <p className="text-center py-10 text-slate-500 text-sm">Loading appointments...</p>
         ) : filteredAppointments.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-            <p className="text-gray-500">No appointments found.</p>
-          </div>
+          <p className="text-center py-10 text-slate-500 text-sm">No appointments found.</p>
         ) : (
-          <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200">
+              <thead className="bg-slate-50/80">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date & Time</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Reason</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Patient Name</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Date & Time</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+                  <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-slate-100">
                 {filteredAppointments.map((appt) => (
-                  <tr key={appt.appointment_id}>
-                    <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{appt.patient_name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-500">{appt.appointment_date} {appt.appointment_time}</td>
-                    <td className="px-6 py-4 text-gray-500 text-sm max-w-xs truncate">{appt.reason || 'N/A'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 text-xs rounded-full font-semibold ${
-                        appt.status === 'confirmed' ? 'bg-green-100 text-green-800' :
-                        appt.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                        appt.status === 'completed' ? 'bg-blue-100 text-blue-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
-                        {appt.status}
-                      </span>
+                  <tr key={appt.appointment_id} className="hover:bg-slate-50/70 transition">
+                    <td className="px-6 py-4 whitespace-nowrap font-semibold text-slate-900 text-sm">{appt.patient_name}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-slate-600 text-sm">
+                      {appt.appointment_date} <span className="text-slate-400">•</span> {appt.appointment_time}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                    <td className="px-6 py-4 text-slate-500 text-sm max-w-xs truncate">{appt.reason || 'N/A'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <StatusBadge status={appt.status} />
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                       {appt.status === 'pending' && (
                         <>
                           <button
                             onClick={() => updateStatus(appt, 'confirmed')}
-                            className="text-green-600 hover:text-green-900 font-semibold"
+                            className="text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer"
                           >
                             Confirm
                           </button>
                           <button
                             onClick={() => updateStatus(appt, 'rejected')}
-                            className="text-red-600 hover:text-red-900 font-semibold"
+                            className="text-rose-600 hover:text-rose-800 font-semibold cursor-pointer"
                           >
                             Reject
                           </button>
@@ -163,7 +157,7 @@ export default function DoctorAppointments() {
                       {appt.status === 'confirmed' && (
                         <button
                           onClick={() => updateStatus(appt, 'completed')}
-                          className="text-blue-600 hover:text-blue-900 font-semibold"
+                          className="text-sky-700 hover:text-sky-900 font-semibold cursor-pointer"
                         >
                           Mark Completed
                         </button>
@@ -171,13 +165,13 @@ export default function DoctorAppointments() {
                       {(appt.status === 'confirmed' || appt.status === 'completed') && !appt.has_prescription && (
                         <Link
                           to={`/doctor/prescription/new?appointmentId=${appt.appointment_id}&patientId=${appt.patient_id}`}
-                          className="text-indigo-600 hover:text-indigo-900 font-semibold"
+                          className="text-teal-700 hover:text-teal-900 font-semibold"
                         >
                           + Prescription
                         </Link>
                       )}
                       {appt.has_prescription && (
-                        <span className="text-green-600 text-xs font-semibold">
+                        <span className="text-emerald-700 text-xs font-semibold">
                           Rx Issued ✓
                         </span>
                       )}
@@ -188,11 +182,7 @@ export default function DoctorAppointments() {
             </table>
           </div>
         )}
-
-        <div className="mt-6 text-center">
-          <Link to="/" className="text-gray-600 hover:underline text-sm">Back to Home</Link>
-        </div>
       </div>
-    </div>
+    </PageShell>
   )
 }

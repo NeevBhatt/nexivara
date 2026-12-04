@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import PageShell from '../components/PageShell'
 
 export default function CreatePrescription() {
   const { user } = useAuth()
@@ -58,7 +59,6 @@ export default function CreatePrescription() {
     try {
       if (!appointmentId || !patientId) throw new Error('Missing appointment or patient reference')
 
-      // 1. Insert prescription
       const { data: rxData, error: rxErr } = await supabase
         .from('prescriptions')
         .insert([
@@ -75,7 +75,6 @@ export default function CreatePrescription() {
 
       if (rxErr) throw rxErr
 
-      // 2. Insert prescription medicine
       const { error: pmErr } = await supabase
         .from('prescription_medicines')
         .insert([
@@ -91,13 +90,11 @@ export default function CreatePrescription() {
 
       if (pmErr) throw pmErr
 
-      // 3. Mark appointment as completed
       await supabase
         .from('appointments')
         .update({ status: 'completed' })
         .eq('id', appointmentId)
 
-      // 4. Send notification to patient if patient profile is found
       const { data: patRec } = await supabase
         .from('patients')
         .select('profile_id')
@@ -125,112 +122,116 @@ export default function CreatePrescription() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-2xl mx-auto">
-        <div className="mb-6">
-          <Link to="/doctor/appointments" className="text-blue-600 hover:underline text-sm font-medium">← Back to Appointments</Link>
-        </div>
+    <PageShell
+      maxWidth="max-w-3xl"
+      title="Create Prescription"
+      subtitle="Document diagnosis and prescribe medication for the patient"
+      actions={
+        <Link to="/doctor/appointments" className="nx-btn-secondary border border-slate-200 bg-white">
+          ← Back to Appointments
+        </Link>
+      }
+    >
+      <div className="nx-card p-6 sm:p-8">
+        {error && <div className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl mb-6 text-sm">{error}</div>}
+        {success && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl mb-6 text-sm">{success}</div>}
 
-        <div className="bg-white rounded-lg shadow-sm p-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-6">Create Prescription</h1>
-
-          {error && <div className="bg-red-50 text-red-600 p-4 rounded-md mb-6 text-sm">{error}</div>}
-          {success && <div className="bg-green-50 text-green-600 p-4 rounded-md mb-6 text-sm">{success}</div>}
-
-          <form onSubmit={handleCreatePrescription} className="space-y-4">
+        <form onSubmit={handleCreatePrescription} className="space-y-6">
+          <div className="space-y-4">
+            <h2 className="text-base font-bold text-slate-900">Clinical Assessment</h2>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Diagnosis</label>
+              <label className="nx-label">Diagnosis</label>
               <input
                 type="text"
                 required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
+                className="nx-input"
                 value={diagnosis}
                 onChange={(e) => setDiagnosis(e.target.value)}
                 placeholder="e.g. Acute Bronchitis"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Clinical Notes</label>
+              <label className="nx-label">Clinical Notes</label>
               <textarea
                 rows="2"
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
+                className="nx-input"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Additional advice or notes..."
               />
             </div>
+          </div>
 
-            <div className="border-t pt-4 mt-4">
-              <h3 className="text-md font-bold text-gray-800 mb-3">Medicine Details</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Medicine</label>
-                  <select
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                    value={selectedMedicineId}
-                    onChange={(e) => setSelectedMedicineId(e.target.value)}
-                  >
-                    {medicines.map((med) => (
-                      <option key={med.id} value={med.id}>{med.name} ({med.type})</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Dosage</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 500mg"
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                    value={dosage}
-                    onChange={(e) => setDosage(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Frequency</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Twice daily"
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                    value={frequency}
-                    onChange={(e) => setFrequency(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Duration</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 5 days"
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                  />
-                </div>
+          <div className="border-t border-slate-200 pt-6 space-y-4">
+            <h2 className="text-base font-bold text-slate-900">Medication Regimen</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="nx-label">Medicine</label>
+                <select
+                  className="nx-input"
+                  value={selectedMedicineId}
+                  onChange={(e) => setSelectedMedicineId(e.target.value)}
+                >
+                  {medicines.map((med) => (
+                    <option key={med.id} value={med.id}>{med.name} ({med.type})</option>
+                  ))}
+                </select>
               </div>
-              <div className="mt-4">
-                <label className="block text-sm font-medium text-gray-700">Instructions</label>
+              <div>
+                <label className="nx-label">Dosage</label>
                 <input
                   type="text"
-                  placeholder="e.g. Take after meals"
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
+                  required
+                  placeholder="e.g. 500mg"
+                  className="nx-input"
+                  value={dosage}
+                  onChange={(e) => setDosage(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="nx-label">Frequency</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Twice daily"
+                  className="nx-input"
+                  value={frequency}
+                  onChange={(e) => setFrequency(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="nx-label">Duration</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 5 days"
+                  className="nx-input"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
                 />
               </div>
             </div>
+            <div>
+              <label className="nx-label">Instructions</label>
+              <input
+                type="text"
+                placeholder="e.g. Take after meals"
+                className="nx-input"
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+              />
+            </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2 px-4 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 mt-6"
-            >
-              {loading ? 'Creating Prescription...' : 'Save & Issue Prescription'}
-            </button>
-          </form>
-        </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="nx-btn-primary w-full py-3"
+          >
+            {loading ? 'Creating Prescription...' : 'Save & Issue Prescription'}
+          </button>
+        </form>
       </div>
-    </div>
+    </PageShell>
   )
 }

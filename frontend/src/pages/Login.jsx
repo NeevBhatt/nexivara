@@ -36,35 +36,43 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">Login to Nexivara</h2>
+    <div className="min-h-screen bg-gradient-to-b from-teal-50/60 via-slate-50 to-slate-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="max-w-md w-full nx-card p-8 sm:p-10 shadow-md">
+        <div className="text-center mb-8">
+          <Link to="/" className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-teal-600 text-white font-bold text-xl shadow-xs mb-4">
+            +
+          </Link>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Welcome back</h2>
+          <p className="text-sm text-slate-600 mt-1.5">Sign in to your Nexivara account</p>
+        </div>
 
         {error && (
-          <div className="bg-red-50 text-red-600 p-3 rounded-md mb-4 text-sm">
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl mb-6 text-sm leading-relaxed">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Email</label>
+            <label className="nx-label">Email Address</label>
             <input
               type="email"
               required
               autoComplete="email"
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              placeholder="name@example.com"
+              className="nx-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700">Password</label>
+            <label className="nx-label">Password</label>
             <input
               type="password"
               required
               autoComplete="current-password"
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Enter your password"
+              className="nx-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -72,19 +80,23 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+            className="nx-btn-primary w-full py-3 mt-2"
           >
-            {loading ? 'Logging in...' : 'Login'}
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm">
-          <span className="text-gray-600">Don't have an account? </span>
-          <Link to="/register" className="text-blue-600 hover:underline">Register</Link>
+        <div className="mt-7 pt-6 border-t border-slate-100 text-center space-y-3 text-sm">
+          <p className="text-slate-600">
+            Don't have an account?{' '}
+            <Link to="/register" className="text-teal-700 font-semibold hover:underline">
+              Create an account
+            </Link>
+          </p>
+          <Link to="/" className="inline-block text-slate-500 hover:text-slate-800 hover:underline text-xs font-medium">
+            ← Back to Home
+          </Link>
         </div>
-        <Link to="/" className="block mt-4 text-gray-500 text-center text-sm hover:underline">
-          Back to Home
-        </Link>
       </div>
     </div>
   )

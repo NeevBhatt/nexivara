@@ -6,57 +6,172 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">Loading Nexivara...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="nx-card px-8 py-6 text-center">
+          <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm font-medium text-slate-600">Loading Nexivara...</p>
+        </div>
       </div>
     )
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8 text-center">
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">
-          🏥 Nexivara
-        </h1>
-        <p className="text-xl text-gray-600 mb-6">
-          Smart Healthcare Appointment & Management System
-        </p>
+  const role = profile?.role
+  const dashboardRoute = role ? `/${role}/dashboard` : null
+  const roleLabel = role ? role.charAt(0).toUpperCase() + role.slice(1) : 'User'
 
-        {user ? (
-          <div className="space-y-4">
-            <div className="bg-blue-50 p-4 rounded-md text-left">
-              <p className="text-sm text-gray-600">Logged in as:</p>
-              <p className="font-semibold text-gray-900">{profile?.full_name || user.email}</p>
-              <p className="text-xs text-blue-600 uppercase font-semibold mt-1">Role: {profile?.role || 'User'}</p>
-              <p className="text-xs text-gray-500 mt-1">Email: {user.email}</p>
-            </div>
-            {profile?.role && (
-              <Link
-                to={`/${profile.role}/dashboard`}
-                className="block w-full py-2 px-4 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700"
-              >
-                Go to {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)} Dashboard
-              </Link>
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-teal-50/70 via-slate-50 to-white flex flex-col">
+      {/* Header */}
+      <header className="w-full border-b border-slate-200/70 bg-white/80 backdrop-blur sticky top-0 z-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5 text-slate-900 font-bold text-lg tracking-tight">
+            <span className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center text-base shadow-xs">
+              +
+            </span>
+            <span>Nexivara</span>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            {user ? (
+              <>
+                {dashboardRoute && (
+                  <Link to={dashboardRoute} className="nx-btn-primary">
+                    {roleLabel} Dashboard
+                  </Link>
+                )}
+                <button
+                  onClick={() => signOut()}
+                  className="px-4 py-2 text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="nx-btn-secondary">
+                  Login
+                </Link>
+                <Link to="/register" className="nx-btn-primary">
+                  Get Started
+                </Link>
+              </>
             )}
-            <button
-              onClick={() => signOut()}
-              className="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700"
-            >
-              Logout
-            </button>
           </div>
-        ) : (
-          <div className="flex gap-4 justify-center">
-            <Link to="/login" className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-              Login
-            </Link>
-               
-            <Link to="/register" className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
-              Register
-            </Link>
+        </div>
+      </header>
+
+      {/* Main Hero */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-100/80 text-teal-800 text-xs font-bold tracking-wide uppercase">
+              Smart Healthcare Platform
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              Healthcare scheduling, prescriptions, and clinical care in one place.
+            </h1>
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+              Connect patients with verified specialists, prevent double-booked clinic slots, and manage digital prescriptions seamlessly across Patient, Doctor, and Admin portals.
+            </p>
+
+            {!user && (
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link to="/login" className="nx-btn-primary px-6 py-3 text-base">
+                  Sign In to Account
+                </Link>
+                <Link to="/register" className="nx-btn-secondary px-6 py-3 text-base bg-white border border-slate-300">
+                  Create Patient / Doctor Account
+                </Link>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          <div className="lg:col-span-5">
+            {user ? (
+              <div className="nx-card p-7 sm:p-8 space-y-5 shadow-md">
+                <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Signed In As</p>
+                    <h2 className="text-xl font-bold text-slate-900 mt-1">
+                      {profile?.full_name || user.email}
+                    </h2>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-teal-50 text-teal-700 border border-teal-200">
+                    {roleLabel}
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-sm text-slate-600">
+                  <p><span className="font-semibold text-slate-800">Email:</span> {user.email}</p>
+                  {profile?.phone && (
+                    <p><span className="font-semibold text-slate-800">Phone:</span> {profile.phone}</p>
+                  )}
+                </div>
+
+                <div className="pt-2 space-y-3">
+                  {dashboardRoute && (
+                    <Link to={dashboardRoute} className="nx-btn-primary w-full py-3">
+                      Open {roleLabel} Dashboard
+                    </Link>
+                  )}
+                  <button onClick={() => signOut()} className="nx-btn-danger w-full py-2.5">
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="nx-card p-7 sm:p-8 space-y-5 shadow-md">
+                <h2 className="text-lg font-bold text-slate-900">Built for Every Role</h2>
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                    <p className="text-sm font-bold text-slate-900">Patients</p>
+                    <p className="text-xs text-slate-600 mt-1">Search specialists, book available time slots, view prescriptions, and submit reviews.</p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                    <p className="text-sm font-bold text-slate-900">Doctors</p>
+                    <p className="text-xs text-slate-600 mt-1">Configure weekly availability, approve appointments, and issue medicine prescriptions.</p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                    <p className="text-sm font-bold text-slate-900">Administrators</p>
+                    <p className="text-xs text-slate-600 mt-1">Verify doctor credentials, monitor appointments, and maintain clinic catalogs.</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Feature Row */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="nx-card p-6 space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-lg">
+              01
+            </div>
+            <h3 className="text-base font-bold text-slate-900 pt-1">Zero Double-Booking</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Database-enforced slot uniqueness prevents scheduling conflicts for every specialist.
+            </p>
+          </div>
+          <div className="nx-card p-6 space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold text-lg">
+              02
+            </div>
+            <h3 className="text-base font-bold text-slate-900 pt-1">Digital Prescriptions</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Structured medication dosage, frequency, duration, and instructions accessible anytime.
+            </p>
+          </div>
+          <div className="nx-card p-6 space-y-2">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-lg">
+              03
+            </div>
+            <h3 className="text-base font-bold text-slate-900 pt-1">Role-Protected Access</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Row-level security ensures patients, doctors, and admins only access authorized clinical data.
+            </p>
+          </div>
+        </section>
+      </main>
     </div>
   )
 }

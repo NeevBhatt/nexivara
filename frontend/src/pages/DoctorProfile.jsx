@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import PageShell from '../components/PageShell'
 
 export default function DoctorProfile() {
   const { id } = useParams()
@@ -13,7 +14,6 @@ export default function DoctorProfile() {
   const [patientId, setPatientId] = useState(null)
   const [doctorProfileId, setDoctorProfileId] = useState(null)
 
-  // Booking form state
   const [appointmentDate, setAppointmentDate] = useState('')
   const [appointmentTime, setAppointmentTime] = useState('')
   const [reason, setReason] = useState('')
@@ -72,7 +72,6 @@ export default function DoctorProfile() {
 
       if (bookErr) throw bookErr
 
-      // Send notification to doctor
       if (doctorProfileId) {
         await supabase.from('notifications').insert([
           {
@@ -98,128 +97,151 @@ export default function DoctorProfile() {
   const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
   if (loading) {
-    return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><p className="text-gray-600">Loading doctor profile...</p></div>
+    return (
+      <PageShell maxWidth="max-w-5xl">
+        <div className="nx-card p-12 text-center text-slate-500 text-sm">Loading doctor profile...</div>
+      </PageShell>
+    )
   }
 
   if (!doctor) {
-    return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><p className="text-gray-600">Doctor not found.</p></div>
+    return (
+      <PageShell maxWidth="max-w-5xl">
+        <div className="nx-card p-12 text-center space-y-4">
+          <p className="text-slate-600 text-sm">Doctor not found.</p>
+          <Link to="/patient/doctors" className="nx-btn-primary">Back to Doctor Search</Link>
+        </div>
+      </PageShell>
+    )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-6">
-          <Link to="/patient/doctors" className="text-blue-600 hover:underline text-sm font-medium">← Back to Doctor Search</Link>
+    <PageShell
+      maxWidth="max-w-5xl"
+      actions={
+        <Link to="/patient/doctors" className="nx-btn-secondary border border-slate-200 bg-white">
+          ← Back to Doctor Search
+        </Link>
+      }
+    >
+      {error && <div className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-sm">{error}</div>}
+      {success && <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 p-4 rounded-xl text-sm">{success}</div>}
+
+      {/* Doctor Header Card */}
+      <div className="nx-card p-7 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">{doctor.doctor_name}</h1>
+              {doctor.is_verified && (
+                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs px-2.5 py-1 rounded-full font-semibold">
+                  Verified Specialist
+                </span>
+              )}
+            </div>
+            <p className="text-teal-700 font-semibold text-base">{doctor.specialization}</p>
+            <p className="text-slate-600 text-sm">{doctor.qualification} • {doctor.experience} years experience</p>
+            <p className="text-sm font-semibold text-amber-600 pt-1">
+              ★ {doctor.average_rating} <span className="text-slate-500 font-normal">({doctor.total_reviews} reviews)</span>
+            </p>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200/70 rounded-2xl px-6 py-4 text-left sm:text-right shrink-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Consultation Fee</p>
+            <p className="text-3xl font-extrabold text-slate-900 mt-1">${doctor.consultation_fee}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Schedule + Booking Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="nx-card p-6 sm:p-7">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">Available Schedules</h2>
+          {schedules.length === 0 ? (
+            <p className="text-slate-500 text-sm">No specific weekly availability listed.</p>
+          ) : (
+            <ul className="space-y-2.5">
+              {schedules.map(sch => (
+                <li key={sch.id} className="bg-slate-50 border border-slate-100 p-3.5 rounded-xl flex justify-between items-center text-sm">
+                  <span className="font-semibold text-slate-800">{daysOfWeek[sch.day_of_week]}</span>
+                  <span className="text-slate-600 font-medium">{sch.start_time} - {sch.end_time}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        {error && <div className="bg-red-50 text-red-600 p-4 rounded-md mb-6 text-sm">{error}</div>}
-        {success && <div className="bg-green-50 text-green-600 p-4 rounded-md mb-6 text-sm">{success}</div>}
-
-        <div className="bg-white rounded-lg shadow-sm p-8 mb-6">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">{doctor.doctor_name}</h1>
-              <p className="text-blue-600 font-semibold text-lg">{doctor.specialization}</p>
-              <p className="text-gray-600 text-sm mt-1">{doctor.qualification} • {doctor.experience} years experience</p>
-            </div>
-            <div className="text-right">
-              <span className="text-2xl font-bold text-gray-900">${doctor.consultation_fee}</span>
-              <p className="text-xs text-gray-500">Consultation Fee</p>
-            </div>
-          </div>
-          <div className="flex items-center text-sm text-yellow-600 mt-2">
-            <span>★ {doctor.average_rating} ({doctor.total_reviews} reviews)</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-4">Available Schedules</h2>
-            {schedules.length === 0 ? (
-              <p className="text-gray-500 text-sm">No specific weekly availability listed.</p>
-            ) : (
-              <ul className="space-y-2">
-                {schedules.map(sch => (
-                  <li key={sch.id} className="bg-gray-50 p-3 rounded-md flex justify-between text-sm">
-                    <span className="font-semibold text-gray-700">{daysOfWeek[sch.day_of_week]}</span>
-                    <span className="text-gray-600">{sch.start_time} - {sch.end_time}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-4">Book Appointment</h2>
-            <form onSubmit={handleBookAppointment} className="space-y-4">
+        <div className="nx-card p-6 sm:p-7">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">Book Appointment</h2>
+          <form onSubmit={handleBookAppointment} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700">Appointment Date</label>
+                <label className="nx-label">Appointment Date</label>
                 <input
                   type="date"
                   required
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
+                  className="nx-input"
                   value={appointmentDate}
                   onChange={(e) => setAppointmentDate(e.target.value)}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700">Appointment Time</label>
+                <label className="nx-label">Appointment Time</label>
                 <input
                   type="time"
                   required
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
+                  className="nx-input"
                   value={appointmentTime}
                   onChange={(e) => setAppointmentTime(e.target.value)}
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Reason for Visit</label>
-                <textarea
-                  required
-                  rows="3"
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Describe your symptoms or reason for visit..."
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={bookingLoading}
-                className="w-full py-2 px-4 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-              >
-                {bookingLoading ? 'Booking...' : 'Book Appointment'}
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Patient Reviews Section */}
-        <div className="bg-white rounded-lg shadow-sm p-6">
-          <h2 className="text-xl font-bold text-gray-800 mb-4">Patient Reviews & Ratings</h2>
-          {reviews.length === 0 ? (
-            <p className="text-gray-500 text-sm">No reviews yet for this doctor.</p>
-          ) : (
-            <div className="space-y-4">
-              {reviews.map(rev => (
-                <div key={rev.id} className="border-b border-gray-100 pb-4 last:border-b-0">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-semibold text-gray-900 text-sm">
-                      {rev.patients?.profiles?.full_name || 'Patient'}
-                    </span>
-                    <span className="text-yellow-600 text-sm font-bold">
-                      {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
-                    </span>
-                  </div>
-                  {rev.comment && <p className="text-gray-600 text-sm mt-1">{rev.comment}</p>}
-                  <p className="text-xs text-gray-400 mt-1">{new Date(rev.created_at).toLocaleDateString()}</p>
-                </div>
-              ))}
             </div>
-          )}
+            <div>
+              <label className="nx-label">Reason for Visit</label>
+              <textarea
+                required
+                rows="3"
+                className="nx-input"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Describe your symptoms or reason for visit..."
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={bookingLoading}
+              className="nx-btn-primary w-full py-3"
+            >
+              {bookingLoading ? 'Booking...' : 'Book Appointment'}
+            </button>
+          </form>
         </div>
-
       </div>
-    </div>
+
+      {/* Patient Reviews Section */}
+      <div className="nx-card p-6 sm:p-7">
+        <h2 className="text-lg font-bold text-slate-900 mb-5">Patient Reviews & Ratings</h2>
+        {reviews.length === 0 ? (
+          <p className="text-slate-500 text-sm">No reviews yet for this doctor.</p>
+        ) : (
+          <div className="space-y-4">
+            {reviews.map(rev => (
+              <div key={rev.id} className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className="font-semibold text-slate-900 text-sm">
+                    {rev.patients?.profiles?.full_name || 'Patient'}
+                  </span>
+                  <span className="text-amber-500 text-sm font-bold">
+                    {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                  </span>
+                </div>
+                {rev.comment && <p className="text-slate-700 text-sm leading-relaxed">{rev.comment}</p>}
+                <p className="text-[11px] text-slate-400 mt-2">{new Date(rev.created_at).toLocaleDateString()}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </PageShell>
   )
 }
